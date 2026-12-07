@@ -1,0 +1,11 @@
+.venv/
+.env
+__pycache__/
+*.py[cod]
+*$py.class
+data/
+chroma_db/
+.pytest_cache/
+*.txt
+GEMINI.md
+CLAUDE.md

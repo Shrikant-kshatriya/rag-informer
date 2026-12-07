@@ -1,0 +1,131 @@
+# RAG-Informer
+
+A learning-focused, modular RAG system over three types of Indian government documents (**rule**, **policy**, **procedure**) using **LangChain**, **LangGraph**, **ChromaDB**, **SQLite**, **BM25**, **Hugging Face** local embeddings, and **Ollama** (or optional Groq).
+
+---
+
+## Project Layout
+
+No editable package install is needed—scripts add `src/` to `sys.path` directly.
+
+```text
+rag-informer/
+├── docs/                                # Input PDFs (rule / policy / procedure in filename)
+│   ├── IT-rules.pdf
+│   ├── National_cyber_security_policy-2013_0.pdf
+│   └── procedures.pdf
+├── scripts/
+│   ├── ingest.py                        # Clean -> Parent/Child chunk -> SQLite + ChromaDB
+│   └── test_retrieve.py                 # CLI smoke test for Hybrid Parent-Child retrieval
+├── src/rag_informer/
+│   ├── config.py                        # Loads .env into typed Settings
+│   ├── llm_factory.py                   # Ollama / Groq LLM + HuggingFace / Ollama embeddings
+│   ├── ingestion/
+│   │   ├── models.py                    # ParentChunk & ChildChunk dataclasses
+│   │   ├── pdf_loader.py                # PDF extraction + doc-type-specific cleanup
+│   │   └── chunkers.py                  # Rules, Policy, and Procedure chunkers
+│   ├── storage/
+│   │   └── parent_store.py              # SQLite store (parents + children tables)
+│   └── retrieval/
+│       └── hybrid_retriever.py          # ChromaDB dense + SQLite BM25 + RRF -> Parents
+├── data/                                # Generated locally (gitignored)
+│   ├── chroma_db/                       # ChromaDB vector index (child chunk embeddings)
+│   └── rag_store.db                     # SQLite database (parents + children + FK links)
+├── .env.example
+├── requirements.txt
+└── README.md
+```
+
+---
+
+## Chunking Structure by Document Type
+
+Each PDF uses a tailored **Parent–Child chunking** strategy so retrieval stays sharp (small child chunks) while the LLM still receives full context (larger parent chunks):
+
+| `doc_type` | Source File | Parent Chunk Boundary | Child Chunk Boundary | Special Cleanup |
+| :--- | :--- | :--- | :--- | :--- |
+| **`rule`** | `IT-rules.pdf` | `PART` / Rule / Sub-rule `(1)`, `(2)` / grouped clauses (capped around ~4.5k chars) | Clause markers `(a)`, `(b)` + recursive fallback (~1.1k chars) | Strips bottom-of-page Gazette amendment footnotes (`Subs. by G.S.R. ...`, repealed text) & `Page X of Y` |
+| **`policy`** | `National_cyber_security_policy-2013_0.pdf` | Top-level sections (`Preamble`, `I–II`, `III. Objectives`, `IV.A`–`IV.N`, `V.`) | Paragraph & sentence-aware splits (~900 chars) | Strips `Page X of Y` and short footnote markers |
+| **`procedure`** | `procedures.pdf` | Full workflow channel (`OSCs`, `Approach Intermediaries`, `NCRP`, `LEAs`, `General Coordination`) | Stages (`Reporting:` vs `Action to be taken:`) & lettered steps (~1k chars) | Strips recurring `SOP NCII vers.1`, ministry footer, `Page X of Y` |
+
+Every child chunk text is prefixed with a breadcrumb header before embedding/indexing:
+```text
+[IT-rules.pdf | RULE | 3. (1) Due diligence... ((d))]
+<actual clause text>
+```
+
+---
+
+## How Vector DB (ChromaDB) & SQLite Connect
+
+We use **two complementary local stores** linked by **`chunk_id`** and **`parent_id`**:
+
+```text
+                       ┌───────────────────────────────┐
+                       │     SQLite (data/rag_store.db) │
+                       │                                │
+                       │  parents (PK: parent_id)       │◄────┐
+                       │   - parent_id, doc_type,       │     │ FK: parent_id
+                       │     source, section, text      │     │
+                       │                                │     │
+                       │  children (PK: chunk_id)       │─────┘
+                       │   - chunk_id, parent_id,       │◄── BM25 reads filtered
+                       │     doc_type, section, text    │    rows by doc_type
+                       └───────────────▲───────────────┘
+                                       │
+                        Resolves parent_id -> full ParentChunk
+                                       │
+                       ┌───────────────┴───────────────┐
+                       │   ChromaDB (data/chroma_db)    │
+                       │                                │
+                       │  Collection: gov_docs          │
+                       │   - id: chunk_id               │
+                       │   - vector: HF embedding       │
+                       │   - metadata: {chunk_id,       │
+                       │       parent_id, doc_type,     │
+                       │       source, section}         │
+                       └───────────────────────────────┘
+```
+
+### Database Schema (`data/rag_store.db`)
+- **`parents`**
+  - `parent_id TEXT PRIMARY KEY` (e.g. `rule_06_01_3_1_due_diligence...`)
+  - `doc_type TEXT NOT NULL` (`rule` | `policy` | `procedure`)
+  - `source TEXT NOT NULL`, `section TEXT NOT NULL`, `text TEXT NOT NULL`, `metadata_json TEXT NOT NULL`
+- **`children`**
+  - `chunk_id TEXT PRIMARY KEY` (e.g. `rule_06_01_3_1_due_diligence...__c004`)
+  - `parent_id TEXT NOT NULL REFERENCES parents(parent_id) ON DELETE CASCADE`
+  - `doc_type TEXT NOT NULL`, `source TEXT NOT NULL`, `section TEXT NOT NULL`, `text TEXT NOT NULL`, `metadata_json TEXT NOT NULL`
+  - Indexed on `parent_id` and `doc_type`
+
+### Retrieval Flow at Query Time (`HybridParentRetriever`)
+1. **Dense Search (ChromaDB):** Embeds the query with local Hugging Face (`BAAI/bge-small-en-v1.5`) and searches child vectors filtered by `{"doc_type": {"$in": doc_types}}`.
+2. **Sparse Search (BM25 via SQLite):** Fetches child rows from SQLite `children` matching the same `doc_types` and scores exact keyword/rule-number matches (`BM25Okapi`).
+3. **Fusion (RRF):** Combines Dense + BM25 child rankings using Reciprocal Rank Fusion (`1 / (60 + rank)`).
+4. **Parent Resolution (SQLite):** Collects the top `parent_id`s in ranked order, queries `parents` in SQLite, deduplicates them, and returns each `ParentChunk` together with the exact `matched_children` (for citations and debugging).
+
+---
+
+## Quick Start (Phases 1 & 2)
+
+```bash
+# 1. Create virtual environment & install dependencies
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+# 2. Configure environment
+cp .env.example .env
+
+# 3. Inspect chunking + populate SQLite only (no ChromaDB indexing)
+python scripts/ingest.py --inspect-only --show-samples
+
+# 4. Full ingestion: populate SQLite + embed & index into ChromaDB
+python scripts/ingest.py
+
+# 5. Smoke-test Hybrid Parent-Child retrieval
+python scripts/test_retrieve.py "Within how many hours must an intermediary remove NCII content?" --doc-types rule procedure
+python scripts/test_retrieve.py "What is the national strategy for critical information infrastructure?" --doc-types policy
+```
+
+> **Note:** Changing `EMBEDDING_MODEL` in `.env` requires re-running `python scripts/ingest.py` so ChromaDB vectors match the new model.
