@@ -14,20 +14,35 @@ rag-informer/
 │   ├── IT-rules.pdf
 │   ├── National_cyber_security_policy-2013_0.pdf
 │   └── procedures.pdf
+├── evals/
+│   └── golden_eval_set.json             # 25 ground-truth Q&A pairs across all 3 doc types
 ├── scripts/
 │   ├── ingest.py                        # Clean -> Parent/Child chunk -> SQLite + ChromaDB
-│   └── test_retrieve.py                 # CLI smoke test for Hybrid Parent-Child retrieval
+│   ├── test_retrieve.py                 # CLI smoke test for Hybrid Parent-Child retrieval
+│   ├── ask.py                           # CLI for Phase 3 LangGraph agent
+│   ├── eval_retrieval.py                # Phase 2 retrieval recall evaluator
+│   └── eval_agent.py                    # Phase 3 LangGraph + LLM-as-judge evaluator
 ├── src/rag_informer/
 │   ├── config.py                        # Loads .env into typed Settings
 │   ├── llm_factory.py                   # Ollama / Groq LLM + HuggingFace / Ollama embeddings
 │   ├── ingestion/
 │   │   ├── models.py                    # ParentChunk & ChildChunk dataclasses
 │   │   ├── pdf_loader.py                # PDF extraction + doc-type-specific cleanup
-│   │   └── chunkers.py                  # Rules, Policy, and Procedure chunkers
+│   │   ├── chunkers.py                  # Rules, Policy, and Procedure chunkers
+│   │   └── pipeline.py                  # Shared ingestion & indexing pipeline
 │   ├── storage/
 │   │   └── parent_store.py              # SQLite store (parents + children tables)
-│   └── retrieval/
-│       └── hybrid_retriever.py          # ChromaDB dense + SQLite BM25 + RRF -> Parents
+│   ├── retrieval/
+│   │   └── hybrid_retriever.py          # ChromaDB dense + SQLite BM25 + RRF -> Parents
+│   ├── agent/
+│   │   ├── state.py                     # LangGraph state & structured output schemas
+│   │   ├── prompts.py                   # Router, Grader, and Generator prompts
+│   │   └── graph.py                     # Compiled LangGraph workflow
+│   ├── api/
+│   │   ├── schemas.py                   # FastAPI Pydantic request/response models
+│   │   └── main.py                      # FastAPI backend (/health, /query, /ingest)
+│   └── ui/
+│       └── app.py                       # Streamlit chat + chunk inspector UI
 ├── data/                                # Generated locally (gitignored)
 │   ├── chroma_db/                       # ChromaDB vector index (child chunk embeddings)
 │   └── rag_store.db                     # SQLite database (parents + children + FK links)
@@ -186,3 +201,22 @@ python scripts/eval_agent.py --think
 | Retrieval Recall | **100.0%** (25/25) | All 24 in-scope hit expected parents; `q25` refused out-of-scope |
 | LLM-as-Judge Faithfulness | 72.0% *(initial run)* | Measured before removing the judge's `[:1200]` context truncation; re-run `eval_agent.py --think` to refresh |
 | LLM-as-Judge Accuracy | 80.0% *(initial run)* | Same as above |
+
+---
+
+## Phase 4: FastAPI Backend + Streamlit UI
+
+Run the backend and UI in two terminals (with `.venv` activated and Ollama running):
+
+```bash
+# Terminal 1 — Start FastAPI backend (Swagger docs at http://127.0.0.1:8000/docs)
+uvicorn rag_informer.api.main:app --app-dir src --host 127.0.0.1 --port 8000
+
+# Terminal 2 — Start Streamlit UI (opens at http://localhost:8501)
+streamlit run src/rag_informer/ui/app.py
+```
+
+### API Endpoints
+- `GET /health` — active LLM/embedding config plus SQLite and ChromaDB counts.
+- `POST /query` — `{ "question": "...", "doc_types": null, "think": false }` → returns answer, detected intent, LangGraph trace, and full Parent/Child citation chunks.
+- `POST /ingest` — re-chunks `docs/` and rebuilds SQLite + ChromaDB, then refreshes the cached retriever.

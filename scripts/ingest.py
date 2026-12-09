@@ -13,46 +13,8 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from rag_informer.config import get_settings
-from rag_informer.ingestion.chunkers import chunk_document
-from rag_informer.ingestion.models import ChildChunk, ParentChunk
-from rag_informer.ingestion.pdf_loader import load_and_clean_pdf
+from rag_informer.ingestion.pipeline import build_corpus
 from rag_informer.storage.parent_store import ParentStore
-
-
-def build_corpus(docs_dir: Path) -> tuple[list[ParentChunk], list[ChildChunk]]:
-    """Load, clean, and parent-child chunk every PDF in `docs_dir`."""
-    all_parents: list[ParentChunk] = []
-    all_children: list[ChildChunk] = []
-
-    pdf_files = sorted(docs_dir.glob("*.pdf"))
-    if not pdf_files:
-        raise FileNotFoundError(f"No PDF files found in {docs_dir}")
-
-    for pdf_path in pdf_files:
-        doc_type, cleaned_text = load_and_clean_pdf(pdf_path)
-        parents, children = chunk_document(
-            doc_type=doc_type, text=cleaned_text, source=pdf_path.name
-        )
-        all_parents.extend(parents)
-        all_children.extend(children)
-
-        # Verify every child references a valid parent in this batch.
-        parent_ids = {p.parent_id for p in parents}
-        missing = [c.chunk_id for c in children if c.parent_id not in parent_ids]
-        if missing:
-            raise RuntimeError(
-                f"Broken parent_id links in {pdf_path.name}: {missing[:5]}"
-            )
-
-        max_p = max((len(p.text) for p in parents), default=0)
-        max_c = max((len(c.text) for c in children), default=0)
-        print(
-            f"[{doc_type.upper():9}] {pdf_path.name}: "
-            f"{len(parents)} parents (max {max_p} chars), "
-            f"{len(children)} children (max {max_c} chars)"
-        )
-
-    return all_parents, all_children
 
 
 def main() -> None:
@@ -70,7 +32,15 @@ def main() -> None:
     args = parser.parse_args()
 
     cfg = get_settings()
-    parents, children = build_corpus(cfg.docs_dir)
+    corpus = build_corpus(cfg.docs_dir)
+    for item in corpus.per_doc_summary:
+        print(
+            f"[{str(item['doc_type']).upper():9}] {item['source']}: "
+            f"{item['parents']} parents (max {item['max_parent_chars']} chars), "
+            f"{item['children']} children (max {item['max_child_chars']} chars)"
+        )
+
+    parents, children = corpus.parents, corpus.children
     print(f"\nTotal: {len(parents)} parents, {len(children)} children")
 
     if args.show_samples:
