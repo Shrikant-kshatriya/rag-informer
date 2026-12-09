@@ -155,11 +155,34 @@ Make sure Ollama is running (`ollama list` shows `qwen3:8b`) and `.env` has `LLM
 ```bash
 python scripts/ask.py "Within how many hours must an intermediary remove NCII content under Rule 3(2)(b)?"
 python scripts/ask.py "How can a victim report NCII through One Stop Centres?" --show-chunks
-python scripts/ask.py "Compare the NCII takedown timeline in the Oct 2025 SOP vs Feb 2026 IT Rules."
+python scripts/ask.py "Compare the NCII takedown timeline in the Oct 2025 SOP vs Feb 2026 IT Rules." --think
 python scripts/ask.py "What is the penalty for late GST return filing?"
 ```
 
-### Baseline Retrieval Evaluation
+### Evaluations (Golden 25-Question Set)
 ```bash
+# Phase 2 retrieval recall baseline (fast, no LLM calls)
 python scripts/eval_retrieval.py --top-parents 4
+
+# Phase 3 full LangGraph agent + LLM-as-judge eval (use --limit 5 for a quick test)
+python scripts/eval_agent.py --limit 5
+python scripts/eval_agent.py --think
 ```
+
+#### Baseline Results (`evals/golden_eval_set.json`)
+
+**Phase 2 — Hybrid Retrieval (`BAAI/bge-small-en-v1.5` + BM25 + SQLite Parents, 24 in-scope questions):**
+
+| Setting | Recall@4 | Recall@2 |
+| :--- | :--- | :--- |
+| Oracle `doc_type` filter | **100.0%** | **95.8%** |
+| Unfiltered (all docs) | **100.0%** | 91.7% |
+
+**Phase 3 — Full LangGraph Agent (`Ollama qwen3:8b`, `--think`, 25 questions incl. 1 out-of-scope):**
+
+| Metric | Score | Notes |
+| :--- | :--- | :--- |
+| Router Accuracy | **92.0%** (23/25) | `q15` & `q19` routed to `multi` instead of `procedure` (both answered accurately) |
+| Retrieval Recall | **100.0%** (25/25) | All 24 in-scope hit expected parents; `q25` refused out-of-scope |
+| LLM-as-Judge Faithfulness | 72.0% *(initial run)* | Measured before removing the judge's `[:1200]` context truncation; re-run `eval_agent.py --think` to refresh |
+| LLM-as-Judge Accuracy | 80.0% *(initial run)* | Same as above |

@@ -95,12 +95,12 @@ def _retrieve_balanced(
 
 
 def _format_context(retrieved: list[RetrievedParent]) -> str:
-    """Format retrieved ParentChunks with explicit [parent_id] citation headers."""
+    """Format retrieved ParentChunks with explicit [source_id=...] citation headers."""
     blocks = []
     for hit in retrieved:
         p = hit.parent
         blocks.append(
-            f"[{p.parent_id}] (type={p.doc_type}, source={p.source}, section={p.section})\n"
+            f"[source_id={p.parent_id}] (type={p.doc_type}, source={p.source}, section={p.section})\n"
             f"{p.text}"
         )
     return "\n\n---\n\n".join(blocks)
@@ -109,13 +109,18 @@ def _format_context(retrieved: list[RetrievedParent]) -> str:
 def build_rag_graph(
     retriever: HybridParentRetriever | None = None,
     llm: Any = None,
+    generator_llm: Any = None,
     settings: Settings | None = None,
     top_k_parents: int = 4,
+    think: bool = False,
 ):
     """Compile the Phase 3 LangGraph RAG workflow."""
     cfg = settings or get_settings()
     active_retriever = retriever or HybridParentRetriever(cfg)
     active_llm = llm or build_chat_llm(cfg, reasoning=False)
+    active_generator_llm = generator_llm or (
+        llm if llm is not None else build_chat_llm(cfg, reasoning=think)
+    )
 
     router_llm = active_llm.with_structured_output(RouteDecision)
     grader_llm = active_llm.with_structured_output(RelevanceGrade)
@@ -239,14 +244,14 @@ def build_rag_graph(
     def generate(state: AgentState) -> dict[str, Any]:
         hits = state.get("retrieved_parents", [])
         context = _format_context(hits)
-        response = active_llm.invoke(
+        response = active_generator_llm.invoke(
             [
                 SystemMessage(content=GENERATOR_SYSTEM_PROMPT),
                 HumanMessage(
                     content=(
                         f"Question: {state['query']}\n\n"
                         f"Context Passages:\n{context}\n\n"
-                        "Answer strictly from the context passages above and cite [parent_id]."
+                        "Answer strictly from the context passages above and cite [source_id=...]."
                     )
                 ),
             ]

@@ -29,9 +29,14 @@ def main() -> None:
         action="store_true",
         help="Print retrieved parent chunks and matched child evidence.",
     )
+    parser.add_argument(
+        "--think",
+        action="store_true",
+        help="Enable reasoning mode on the final answer generator (slower, higher legal accuracy).",
+    )
     args = parser.parse_args()
 
-    graph = build_rag_graph()
+    graph = build_rag_graph(think=args.think)
     initial_state = {"query": args.question}
     if args.doc_types:
         initial_state["doc_types"] = args.doc_types
