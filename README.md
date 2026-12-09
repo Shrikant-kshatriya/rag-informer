@@ -129,3 +129,37 @@ python scripts/test_retrieve.py "What is the national strategy for critical info
 ```
 
 > **Note:** Changing `EMBEDDING_MODEL` in `.env` requires re-running `python scripts/ingest.py` so ChromaDB vectors match the new model.
+
+---
+
+## Phase 3: LangGraph Agent (`src/rag_informer/agent/`)
+
+The LangGraph workflow in `src/rag_informer/agent/graph.py` connects the LLM (`Ollama qwen3:8b`) and `HybridParentRetriever`:
+
+```text
+START -> intent_router
+           ├── (out_of_scope) ──> refuse_out_of_scope -> END
+           └── (rule | policy | procedure | multi)
+                   │
+                   ▼
+                retrieve -> grade_relevance
+                              ├── (relevant) ────────────────────> generate -> END
+                              ├── (irrelevant & retry_count == 0) -> fallback_unfiltered_retrieve ─┐
+                              │                                       └──────────────────────────┘
+                              └── (still irrelevant after retry) -> refuse_out_of_scope -> END
+```
+
+### Ask Questions from the CLI
+Make sure Ollama is running (`ollama list` shows `qwen3:8b`) and `.env` has `LLM_PROVIDER=ollama` and `LLM_MODEL=qwen3:8b`:
+
+```bash
+python scripts/ask.py "Within how many hours must an intermediary remove NCII content under Rule 3(2)(b)?"
+python scripts/ask.py "How can a victim report NCII through One Stop Centres?" --show-chunks
+python scripts/ask.py "Compare the NCII takedown timeline in the Oct 2025 SOP vs Feb 2026 IT Rules."
+python scripts/ask.py "What is the penalty for late GST return filing?"
+```
+
+### Baseline Retrieval Evaluation
+```bash
+python scripts/eval_retrieval.py --top-parents 4
+```

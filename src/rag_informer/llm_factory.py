@@ -7,7 +7,11 @@ from typing import Any
 from rag_informer.config import Settings, get_settings
 
 
-def build_chat_llm(settings: Settings | None = None) -> Any:
+def build_chat_llm(
+    settings: Settings | None = None,
+    *,
+    reasoning: bool | None = False,
+) -> Any:
     """Create a LangChain chat model from local Ollama or Groq."""
     cfg = settings or get_settings()
 
@@ -19,6 +23,7 @@ def build_chat_llm(settings: Settings | None = None) -> Any:
             base_url=cfg.ollama_base_url,
             temperature=cfg.llm_temperature,
             num_ctx=cfg.ollama_num_ctx,
+            reasoning=reasoning,
         )
 
     if cfg.llm_provider == "groq":
