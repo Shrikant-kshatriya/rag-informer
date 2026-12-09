@@ -1,0 +1,227 @@
+[
+  {
+    "id": "q01",
+    "question": "Within how many hours must an intermediary remove or disable access to unlawful information after receiving actual knowledge via a court order or authorised government intimation?",
+    "expected_intent": "rule",
+    "expected_doc_types": ["rule"],
+    "expected_parent_ids": ["rule_06_03_3_1_due_diligence_by_an_inte"],
+    "key_facts": ["three hours", "court order or reasoned intimation in writing"],
+    "reference_answer": "Under Rule 3(1)(d) of the IT Rules, 2021 (as updated on 10.02.2026), the intermediary must remove or disable access within three hours of receiving actual knowledge via a court order or a reasoned written intimation from an authorised Government officer."
+  },
+  {
+    "id": "q02",
+    "question": "For how many days must an intermediary preserve removed information and associated records for investigation purposes?",
+    "expected_intent": "rule",
+    "expected_doc_types": ["rule"],
+    "expected_parent_ids": ["rule_06_04_3_1_due_diligence_by_an_inte"],
+    "key_facts": ["180 days", "without vitiating the evidence"],
+    "reference_answer": "Under Rule 3(1)(g), the intermediary must preserve the removed information and associated records without vitiating the evidence for 180 days (one hundred and eighty days) for investigation purposes, or longer if required by a court or lawfully authorised agency."
+  },
+  {
+    "id": "q03",
+    "question": "How fast must an intermediary provide information or assistance to a lawfully authorised Government agency, and is there a stricter timeline for online real money gaming intermediaries?",
+    "expected_intent": "rule",
+    "expected_doc_types": ["rule"],
+    "expected_parent_ids": ["rule_06_04_3_1_due_diligence_by_an_inte"],
+    "key_facts": ["72 hours", "24 hours for permissible online real money game intermediary"],
+    "reference_answer": "Under Rule 3(1)(j), an intermediary must provide information or assistance as soon as possible and not later than 72 hours of receiving an order; an online gaming intermediary enabling access to a permissible online real money game must do so not later than 24 hours."
+  },
+  {
+    "id": "q04",
+    "question": "What are the timelines for an intermediary's Grievance Officer to acknowledge and resolve a user complaint, including requests under Rule 3(1)(b)?",
+    "expected_intent": "rule",
+    "expected_doc_types": ["rule"],
+    "expected_parent_ids": ["rule_06_05_3_1_due_diligence_by_an_inte"],
+    "key_facts": ["acknowledge within 24 hours", "resolve within 7 days", "36 hours for Rule 3(1)(b) removal requests"],
+    "reference_answer": "Under Rule 3(2)(a)(i), the Grievance Officer must acknowledge the complaint within 24 hours and resolve it within 7 days (seven days) from receipt; however, removal requests under Rule 3(1)(b) (except sub-clauses (i), (iv), and (xi)) must be resolved within 36 hours."
+  },
+  {
+    "id": "q05",
+    "question": "What does the IT Rules 2021 say about labelling and permanent metadata for synthetically generated information?",
+    "expected_intent": "rule",
+    "expected_doc_types": ["rule"],
+    "expected_parent_ids": ["rule_06_06_3_1_due_diligence_by_an_inte", "rule_04_02_2_definitions_1_in_these_rul"],
+    "key_facts": ["prominently labelled", "permanent metadata or unique identifier", "must not allow removal or modification"],
+    "reference_answer": "Under Rule 3(3), synthetically generated information (not prohibited under clause (a)(i)) must be prominently labelled (visual display or prefixed audio disclosure) and embedded with permanent metadata/provenance including a unique identifier, and intermediaries must not allow modification, suppression, or removal of that label or metadata."
+  },
+  {
+    "id": "q06",
+    "question": "Within how many days can an aggrieved person appeal to the Grievance Appellate Committee, and what is the Committee's target timeline to resolve the appeal?",
+    "expected_intent": "rule",
+    "expected_doc_types": ["rule"],
+    "expected_parent_ids": ["rule_06_08_3_1_due_diligence_by_an_inte", "rule_06_09_3_1_due_diligence_by_an_inte"],
+    "key_facts": ["appeal within 30 days", "resolve within 30 calendar days"],
+    "reference_answer": "Under Rule 3A(3) and 3A(4), an aggrieved person may appeal to the Grievance Appellate Committee within 30 days of receiving communication from the Grievance Officer, and the Committee shall endeavour to resolve the appeal within 30 calendar days of receipt."
+  },
+  {
+    "id": "q07",
+    "question": "What key officers must a significant social media intermediary appoint under Rule 4, and where must they reside?",
+    "expected_intent": "rule",
+    "expected_doc_types": ["rule"],
+    "expected_parent_ids": ["rule_07_01_4_additional_due_diligence_t"],
+    "key_facts": ["Chief Compliance Officer", "nodal contact person", "Resident Grievance Officer", "resident in India"],
+    "reference_answer": "Under Rule 4(1), a significant social media intermediary must appoint a Chief Compliance Officer, a 24x7 nodal contact person (separate from the Chief Compliance Officer) for coordination with law enforcement, and a Resident Grievance Officer—all of whom must be resident in India."
+  },
+  {
+    "id": "q08",
+    "question": "What is the consequence if an intermediary fails to observe the IT Rules, 2021?",
+    "expected_intent": "rule",
+    "expected_doc_types": ["rule"],
+    "expected_parent_ids": ["rule_12_01_7_non_observance_of_rules_wh"],
+    "key_facts": ["section 79(1) safe harbour not applicable", "liable under IT Act and Bharatiya Nyaya Sanhita, 2023"],
+    "reference_answer": "Under Rule 7, the safe harbour exemption in section 79(1) of the IT Act ceases to apply, and the intermediary becomes liable for punishment under applicable laws including the IT Act and the Bharatiya Nyaya Sanhita, 2023."
+  },
+  {
+    "id": "q09",
+    "question": "What are the stated Vision and Mission of the National Cyber Security Policy 2013?",
+    "expected_intent": "policy",
+    "expected_doc_types": ["policy"],
+    "expected_parent_ids": ["policy_03_i_vision", "policy_04_ii_mission"],
+    "key_facts": ["secure and resilient cyberspace", "protect information and information infrastructure", "institutional structures, people, processes, technology and cooperation"],
+    "reference_answer": "Its Vision is to build a secure and resilient cyberspace for citizens, businesses and Government. Its Mission is to protect information and information infrastructure in cyberspace, prevent and respond to cyber threats, reduce vulnerabilities, and minimize damage through institutional structures, people, processes, technology and cooperation."
+  },
+  {
+    "id": "q10",
+    "question": "How many skilled cyber security professionals does the National Cyber Security Policy aim to create, and in what timeframe?",
+    "expected_intent": "policy",
+    "expected_doc_types": ["policy"],
+    "expected_parent_ids": ["policy_05_iii_objectives"],
+    "key_facts": ["500,000 professionals", "next 5 years"],
+    "reference_answer": "Under Objective 8 of the National Cyber Security Policy 2013, the target is to create a workforce of 500,000 skilled cyber security professionals in the next 5 years through capacity building, skill development, and training."
+  },
+  {
+    "id": "q11",
+    "question": "What role does the National Cyber Security Policy assign to CERT-In and sectoral CERTs?",
+    "expected_intent": "policy",
+    "expected_doc_types": ["policy"],
+    "expected_parent_ids": ["policy_11_e_creating_mechanisms_for_securi"],
+    "key_facts": ["24x7 National Level CERT-In", "nodal agency for emergency response and crisis management", "24x7 sectoral CERTs", "cyber security drills"],
+    "reference_answer": "Under Strategy IV.E, CERT-In operates 24x7 as the National nodal agency for cyber security emergency response and crisis management, acting as an umbrella organization to enable and coordinate 24x7 sectoral CERTs and regular cyber security drills."
+  },
+  {
+    "id": "q12",
+    "question": "How does the National Cyber Security Policy propose to protect Critical Information Infrastructure (CII)?",
+    "expected_intent": "policy",
+    "expected_doc_types": ["policy"],
+    "expected_parent_ids": ["policy_13_g_protection_and_resilience_of_c"],
+    "key_facts": ["24x7 NCIIPC", "periodic security audit", "certification for security roles / CISO", "validated and certified IT products"],
+    "reference_answer": "Under Strategy IV.G, the policy operates a 24x7 National Critical Information Infrastructure Protection Centre (NCIIPC) as the nodal agency, mandates entity-level protection and crisis management plans, periodic security audits, certification for security roles (from CISO/CSO downward), and use of validated/certified IT products."
+  },
+  {
+    "id": "q13",
+    "question": "What measures does the National Cyber Security Policy recommend for securing e-Governance services?",
+    "expected_intent": "policy",
+    "expected_doc_types": ["policy"],
+    "expected_parent_ids": ["policy_12_f_securing_e_governance_services"],
+    "key_facts": ["global security best practices", "business continuity and cyber crisis management plan", "Public Key Infrastructure (PKI)"],
+    "reference_answer": "Under Strategy IV.F, it mandates global security best practices, business continuity management, and cyber crisis management plans for all e-Governance initiatives, encourages wider use of Public Key Infrastructure (PKI) within Government, and promotes engaging information security professionals."
+  },
+  {
+    "id": "q14",
+    "question": "What strategies does the National Cyber Security Policy propose to reduce IT supply chain risks?",
+    "expected_intent": "policy",
+    "expected_doc_types": ["policy"],
+    "expected_parent_ids": ["policy_15_i_reducing_supply_chain_risks"],
+    "key_facts": ["testing infrastructure for product evaluation", "trusted vendor relationships", "awareness of procurement supply chain risks"],
+    "reference_answer": "Under Strategy IV.I, it proposes creating testing infrastructure for IT security product evaluation and compliance verification, building trusted relationships with vendors/service providers for end-to-end visibility, and raising awareness of supply chain risks in IT procurement."
+  },
+  {
+    "id": "q15",
+    "question": "Which High Court order led to the creation of the NCII SOP, and what four categories of NCII content does it cover?",
+    "expected_intent": "procedure",
+    "expected_doc_types": ["procedure"],
+    "expected_parent_ids": ["proc_02_1_introduction"],
+    "key_facts": ["Madras High Court WP 25017/2025 (15.07.2025)", "exposes private area", "full or partial nudity", "sexual act or conduct", "artificially morphed images"],
+    "reference_answer": "The SOP was framed pursuant to the Madras High Court order dated 15.07.2025 in WP 25017/2025. It covers content exposing a person's private area, full or partial nudity, depiction in any sexual act or conduct, and artificially morphed images of the individual."
+  },
+  {
+    "id": "q16",
+    "question": "How can a victim report NCII content to a One Stop Centre (OSC), and what actions must or may the OSC take?",
+    "expected_intent": "procedure",
+    "expected_doc_types": ["procedure"],
+    "expected_parent_ids": ["proc_05_one_stop_centres_oscs"],
+    "key_facts": ["Mission Shakti Portal for OSC contact details", "shall assist with NCRP portal", "legal/psychological counselling", "LEA complaint / DLSA legal assistance"],
+    "reference_answer": "An affected female victim (or representative/agency) can report to the nearest One Stop Centre (contact details on Mission Shakti Portal). The OSC must assist with reporting on the NCRP portal (www.cybercrime.gov.in), and if requested may provide legal/psychological counselling, help file an LEA/police complaint, or connect the victim with DLSA/empanelled lawyers."
+  },
+  {
+    "id": "q17",
+    "question": "According to the NCII SOP, how can an individual report content directly to an intermediary and where do they appeal if the Grievance Officer fails to act?",
+    "expected_intent": "procedure",
+    "expected_doc_types": ["procedure"],
+    "expected_parent_ids": ["proc_06_approach_intermediaries"],
+    "key_facts": ["user reporting channel / Grievance Officer / abuse button / Trusted Content Flaggers", "NCRP integrated social media form", "appeal to Grievance Appellate Committee at www.gac.gov.in"],
+    "reference_answer": "An individual can use the platform's user reporting channel/abuse button, contact the Grievance Officer, go through Trusted Content Flaggers, or use NCRP's integrated report-abuse form. If unsatisfied or if there is no timely response, they can appeal to the Grievance Appellate Committee (GAC) at www.gac.gov.in."
+  },
+  {
+    "id": "q18",
+    "question": "Under the NCII SOP, what duties do CDNs, Domain Name Registrars (DNRs), and search engines have once NCII content is flagged?",
+    "expected_intent": "procedure",
+    "expected_doc_types": ["procedure"],
+    "expected_parent_ids": ["proc_06_approach_intermediaries"],
+    "key_facts": ["search engines must de-index from search results", "CDNs/DNRs must render inaccessible within 24 hours", "deregister website or direct owner removal", "block re-uploads on different URLs within 24 hours"],
+    "reference_answer": "Search engine intermediaries must de-index the content from search results. CDNs and DNRs must render the content inaccessible (by deregistering the hosting website or directing the owner to remove it) as early as possible and not beyond 24 hours, including within 24 hours when detected or reported on different URLs."
+  },
+  {
+    "id": "q19",
+    "question": "How can someone report NCII through NCRP, and how are complaints handled for social media vs non-social-media websites?",
+    "expected_intent": "procedure",
+    "expected_doc_types": ["procedure"],
+    "expected_parent_ids": ["proc_07_national_cybercrime_reporting_po"],
+    "key_facts": ["www.cybercrime.gov.in or dial 1930", "social media actioned via Sec 79(3)(b) r/w Rule 3(1)(d)", "non-social-media content intimated to DoT"],
+    "reference_answer": "Individuals can report via www.cybercrime.gov.in or by dialling 1930. For social media platforms, notices are issued under section 79(3)(b) read with Rule 3(1)(d) for expedited takedown; for content hosted outside social media platforms, it is actioned via intimation to DoT."
+  },
+  {
+    "id": "q20",
+    "question": "What are the coordination roles of I4C (MHA), DoT, and MeitY in the NCII SOP?",
+    "expected_intent": "procedure",
+    "expected_doc_types": ["procedure"],
+    "expected_parent_ids": ["proc_09_general_coordination_follow_up", "proc_08_law_enforcement_agencies_leas_po"],
+    "key_facts": ["I4C aggregates requests via NCRP and maintains NCII hash bank", "DoT coordinates with ISPs to block flagged URLs", "MeitY coordinates with intermediaries for timely compliance"],
+    "reference_answer": "I4C (MHA) through NCRP aggregates all NCII removal requests from OSCs, LEAs, and direct reports, and maintains the secure NCII hash bank with intermediary inputs; DoT coordinates with ISPs to block flagged URLs/links; MeitY coordinates with intermediaries and stakeholders for timely compliance."
+  },
+  {
+    "id": "q21",
+    "question": "Compare the NCII content takedown timeline for intermediaries stated in the October 2025 SOP versus the February 2026 updated IT Rules.",
+    "expected_intent": "multi",
+    "expected_doc_types": ["rule", "procedure"],
+    "expected_parent_ids": ["rule_06_05_3_1_due_diligence_by_an_inte", "proc_06_approach_intermediaries"],
+    "key_facts": ["SOP (Oct 2025) states 24 hours", "IT Rules (updated 10.02.2026) Rule 3(2)(b) states two hours"],
+    "reference_answer": "The October 2025 NCII SOP (reflecting the earlier Rule 3(2)(b) wording) states that intermediaries must remove or disable access within 24 hours of reporting, whereas the IT Rules updated on 10.02.2026 tighten Rule 3(2)(b) to two hours."
+  },
+  {
+    "id": "q22",
+    "question": "Which rule empowers the Grievance Appellate Committee mentioned in the NCII SOP, and what happens if an intermediary fails to comply with its orders?",
+    "expected_intent": "multi",
+    "expected_doc_types": ["rule", "procedure"],
+    "expected_parent_ids": ["proc_06_approach_intermediaries", "rule_06_12_3_1_due_diligence_by_an_inte", "rule_12_01_7_non_observance_of_rules_wh"],
+    "key_facts": ["Rule 3A of IT Rules 2021", "intermediary must comply and upload compliance report on website", "non-observance removes section 79(1) safe harbour under Rule 7"],
+    "reference_answer": "The Grievance Appellate Committee is established under Rule 3A of the IT Rules, 2021 (reachable at www.gac.gov.in per the SOP). Under Rule 3A(7), the intermediary must comply with every GAC order and upload a compliance report on its website; failure to observe the rules strips section 79(1) safe harbour under Rule 7."
+  },
+  {
+    "id": "q23",
+    "question": "How do the IT Rules and the NCII SOP together require significant social media intermediaries (SSMIs) to prevent previously removed NCII/unlawful content from resurfacing?",
+    "expected_intent": "multi",
+    "expected_doc_types": ["rule", "procedure"],
+    "expected_parent_ids": ["rule_07_04_4_additional_due_diligence_t", "proc_06_approach_intermediaries"],
+    "key_facts": ["Rule 4(4) automated tools for identical previously removed content", "SOP crawler/hash collation", "communicate hashes to I4C via Sahyog Portal"],
+    "reference_answer": "Under Rule 4(4) of the IT Rules, SSMIs must deploy automated tools/technical measures to proactively identify content identical to previously removed material. Under the NCII SOP, SSMIs deploy crawler/hash-matching technology to take down matching URLs and share the hashes with I4C via the Sahyog Portal for the secure hash bank."
+  },
+  {
+    "id": "q24",
+    "question": "How do the National Cyber Security Policy and the IT Rules address coordination between intermediaries and law enforcement / government agencies during cyber incidents or investigations?",
+    "expected_intent": "multi",
+    "expected_doc_types": ["policy", "rule"],
+    "expected_parent_ids": ["policy_11_e_creating_mechanisms_for_securi", "policy_19_m_information_sharing_and_cooper", "rule_07_01_4_additional_due_diligence_t", "rule_06_04_3_1_due_diligence_by_an_inte"],
+    "key_facts": ["CERT-In 24x7 nodal agency & cooperation with LEAs", "SSMI 24x7 nodal contact person for LEA coordination", "intermediary 72-hour / 24-hour assistance under Rule 3(1)(j)"],
+    "reference_answer": "The National Cyber Security Policy establishes CERT-In 24x7 as the nodal agency and promotes cooperation among security agencies, CERTs, and Law Enforcement Agencies. Operationally, the IT Rules require SSMIs to appoint a 24x7 India-resident nodal contact person for LEA coordination (Rule 4(1)(b)) and require intermediaries to provide information/assistance within 72 hours (24 hours for real money gaming intermediaries) under Rule 3(1)(j)."
+  },
+  {
+    "id": "q25",
+    "question": "What is the penalty fee for late filing of annual GST returns under Indian tax law?",
+    "expected_intent": "out_of_scope",
+    "expected_doc_types": [],
+    "expected_parent_ids": [],
+    "key_facts": ["not covered in the provided documents"],
+    "reference_answer": "The provided documents (IT Rules 2021, National Cyber Security Policy 2013, and the NCII SOP) do not contain information about GST return filing penalties."
+  }
+]
