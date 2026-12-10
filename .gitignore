@@ -6,6 +6,5 @@ __pycache__/
 data/
 chroma_db/
 .pytest_cache/
-*.txt
 GEMINI.md
 CLAUDE.md
