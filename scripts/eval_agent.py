@@ -52,6 +52,13 @@ def main() -> None:
     )
     parser.add_argument("--limit", type=int, default=None, help="Evaluate first N questions.")
     parser.add_argument("--think", action="store_true", help="Enable generator reasoning mode.")
+    parser.add_argument(
+        "--judge-think",
+        action="store_true",
+        help="Also enable reasoning mode on the LLM judge (much slower on structured output).",
+    )
+    parser.add_argument("--rerank", action="store_true", help="Enable Cross-Encoder reranking.")
+    parser.add_argument("--rag-fusion", action="store_true", help="Enable RAG-Fusion multi-query.")
     parser.add_argument("--skip-judge", action="store_true", help="Skip LLM-as-judge grading.")
     args = parser.parse_args()
 
@@ -64,7 +71,9 @@ def main() -> None:
     judge_llm = (
         None
         if args.skip_judge
-        else build_chat_llm(cfg, reasoning=args.think).with_structured_output(JudgeVerdict)
+        else build_chat_llm(cfg, reasoning=args.judge_think).with_structured_output(
+            JudgeVerdict
+        )
     )
 
     records = []
@@ -74,9 +83,39 @@ def main() -> None:
     accurate_hits = 0
     in_scope_count = 0
 
+    out_path = Path(args.out_file)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    def _write_report(elapsed_sec: float) -> dict:
+        done = len(records)
+        summary = {
+            "total_questions": done,
+            "think": args.think,
+            "judge_think": args.judge_think,
+            "rerank": args.rerank,
+            "rag_fusion": args.rag_fusion,
+            "elapsed_seconds": round(elapsed_sec, 1),
+            "router_accuracy": round(router_hits / done, 4) if done else 0.0,
+            "retrieval_recall": round(retrieval_hits / done, 4) if done else 0.0,
+            "faithfulness": round(faithful_hits / done, 4) if (judge_llm and done) else None,
+            "answer_accuracy": round(accurate_hits / done, 4) if (judge_llm and done) else None,
+        }
+        out_path.write_text(
+            json.dumps({"summary": summary, "results": records}, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        return summary
+
     t0 = time.time()
     for item in dataset:
-        res = graph.invoke({"query": item["question"]})
+        q0 = time.time()
+        res = graph.invoke(
+            {
+                "query": item["question"],
+                "use_reranker": args.rerank,
+                "use_rag_fusion": args.rag_fusion,
+            }
+        )
         pred_intent = res.get("intent")
         pred_types = set(res.get("doc_types", []))
         used_pids = [c["parent_id"] for c in res.get("used_chunks", [])]
@@ -120,6 +159,7 @@ def main() -> None:
             if verdict.accurate:
                 accurate_hits += 1
 
+        q_elapsed = time.time() - q0
         status = "OK" if (intent_ok and ret_ok and (verdict is None or (verdict.faithful and verdict.accurate))) else "CHECK"
         print(
             f"[{item['id']}] {status:5} | intent={pred_intent} (exp={item['expected_intent']}) "
@@ -129,6 +169,8 @@ def main() -> None:
                 if verdict is not None
                 else ""
             )
+            + f" ({q_elapsed:.1f}s)",
+            flush=True,
         )
 
         records.append(
@@ -142,32 +184,19 @@ def main() -> None:
                 "expected_parent_ids": item["expected_parent_ids"],
                 "retrieved_parent_ids": used_pids,
                 "retrieval_ok": ret_ok,
+                "elapsed_seconds": round(q_elapsed, 1),
                 "answer": answer,
                 "trace": res.get("trace", []),
                 "judge": verdict.model_dump() if verdict is not None else None,
             }
         )
+        _write_report(time.time() - t0)
 
     elapsed = time.time() - t0
-    n = len(dataset)
-    summary = {
-        "total_questions": n,
-        "think": args.think,
-        "elapsed_seconds": round(elapsed, 1),
-        "router_accuracy": round(router_hits / n, 4) if n else 0.0,
-        "retrieval_recall": round(retrieval_hits / n, 4) if n else 0.0,
-        "faithfulness": round(faithful_hits / n, 4) if judge_llm else None,
-        "answer_accuracy": round(accurate_hits / n, 4) if judge_llm else None,
-    }
+    n = len(records)
+    summary = _write_report(elapsed)
 
-    out_path = Path(args.out_file)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(
-        json.dumps({"summary": summary, "results": records}, indent=2, ensure_ascii=False),
-        encoding="utf-8",
-    )
-
-    print("\n=== Phase 3 Evaluation Summary ===")
+    print("\n=== Evaluation Summary ===")
     print(f"Questions      : {n} ({elapsed:.1f}s)")
     print(f"Router Accuracy: {router_hits}/{n} ({summary['router_accuracy']:.1%})")
     print(f"Retrieval Hit  : {retrieval_hits}/{n} ({summary['retrieval_recall']:.1%})")

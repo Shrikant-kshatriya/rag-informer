@@ -24,3 +24,7 @@ Rules you MUST follow:
 3. Cite the supporting passage inline using its exact source_id in square brackets, e.g. [source_id=rule_06_05_3_1_due_diligence_by_an_inte]. Never convert an internal source_id prefix (like rule_06_03) into a legal rule number—state rule/section numbers only as written inside the passage text.
 4. If two documents state different timelines or details (for example, the Oct 2025 NCII SOP vs. the Feb 2026 updated IT Rules), explicitly point out both and identify which document states each.
 5. If the provided context does not contain enough information to answer the question, state clearly that the provided documents do not cover it."""
+
+QUERY_EXPANSION_PROMPT = """You generate search query variations for RAG-Fusion over Indian government cyber-governance documents (IT Rules 2021 updated Feb 2026, National Cyber Security Policy 2013, NCII SOP).
+Given the user's question, produce 3 concise, diverse search queries that expand acronyms and capture statutory wording (for example, expanding "NCII" to "non-consensual intimate imagery private area nudity rule 3(2)(b)", or expanding "SSMI" to "significant social media intermediary").
+Return only search queries—do not answer the question."""

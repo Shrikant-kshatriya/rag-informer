@@ -8,7 +8,7 @@ from typing import Any
 
 from rag_informer.config import Settings, get_settings
 from rag_informer.ingestion.models import ChildChunk, ParentChunk
-from rag_informer.llm_factory import build_embeddings
+from rag_informer.llm_factory import build_embeddings, build_reranker
 from rag_informer.storage.parent_store import ParentStore
 
 
@@ -30,6 +30,7 @@ class ChildHit:
     rrf_score: float
     dense_rank: int | None = None
     bm25_rank: int | None = None
+    rerank_score: float | None = None
 
 
 @dataclass
@@ -44,10 +45,20 @@ class RetrievedParent:
 class HybridParentRetriever:
     """Combines ChromaDB dense search and SQLite-backed BM25 via RRF, then resolves parents."""
 
-    def __init__(self, settings: Settings | None = None) -> None:
+    def __init__(
+        self,
+        settings: Settings | None = None,
+        reranker: Any = None,
+    ) -> None:
         self.cfg = settings or get_settings()
         self.parent_store = ParentStore(self.cfg.sqlite_db_path)
         self._vectorstore: Any = None
+        self._reranker: Any = reranker
+
+    def _get_reranker(self) -> Any:
+        if self._reranker is None:
+            self._reranker = build_reranker(self.cfg)
+        return self._reranker
 
     def _get_vectorstore(self) -> Any:
         if self._vectorstore is None:
@@ -143,39 +154,69 @@ class HybridParentRetriever:
             else:
                 fused[cid].bm25_rank = rank
 
-    def retrieve(
+    def _search_children_rrf(
         self,
         query: str,
-        doc_types: list[str] | None = None,
-        top_k_children: int = 10,
-        top_k_parents: int = 4,
-        rrf_k: int = 60,
-    ) -> list[RetrievedParent]:
-        """Run Dense + BM25 search, merge via RRF, and resolve unique ParentChunks."""
-        dense_hits = self._dense_search(query, doc_types=doc_types, k=top_k_children)
-        bm25_hits = self._bm25_search(query, doc_types=doc_types, k=top_k_children)
+        doc_types: list[str] | None,
+        k: int,
+        rrf_k: int,
+    ) -> list[ChildHit]:
+        """Run Dense + BM25 for one query and merge child rankings via RRF."""
+        dense_hits = self._dense_search(query, doc_types=doc_types, k=k)
+        bm25_hits = self._bm25_search(query, doc_types=doc_types, k=k)
 
         fused: dict[str, ChildHit] = {}
         self._accumulate_rrf(fused, dense_hits, "dense", rrf_k)
         self._accumulate_rrf(fused, bm25_hits, "bm25", rrf_k)
+        return sorted(fused.values(), key=lambda c: c.rrf_score, reverse=True)[:k]
 
-        ranked_children = sorted(
-            fused.values(), key=lambda c: c.rrf_score, reverse=True
-        )[:top_k_children]
+    def _rerank_children(self, query: str, children: list[ChildHit]) -> list[ChildHit]:
+        """Re-score child hits jointly with the query using a Cross-Encoder."""
+        if not children:
+            return []
+        reranker = self._get_reranker()
+        pairs = [(query, c.text) for c in children]
+        scores = reranker.predict(pairs)
+        for child, score in zip(children, scores):
+            child.rerank_score = float(score)
+        return sorted(
+            children,
+            key=lambda c: c.rerank_score if c.rerank_score is not None else float("-inf"),
+            reverse=True,
+        )
 
-        # Group matched children by parent_id while keeping best parent rank order.
+    def _resolve_parents(
+        self,
+        ranked_children: list[ChildHit],
+        top_k_parents: int,
+        use_reranker: bool,
+        rerank_query: str,
+    ) -> list[RetrievedParent]:
+        """Optionally rerank child hits, group by parent_id, and fetch ParentChunks."""
+        ordered_children = (
+            self._rerank_children(rerank_query, ranked_children)
+            if use_reranker
+            else ranked_children
+        )
+
         parent_order: list[str] = []
         children_by_parent: dict[str, list[ChildHit]] = {}
         parent_scores: dict[str, float] = {}
 
-        for child in ranked_children:
+        for child in ordered_children:
             pid = child.parent_id
+            effective_score = (
+                child.rerank_score
+                if use_reranker and child.rerank_score is not None
+                else child.rrf_score
+            )
             if pid not in children_by_parent:
                 parent_order.append(pid)
                 children_by_parent[pid] = []
-                parent_scores[pid] = 0.0
+                parent_scores[pid] = effective_score
+            else:
+                parent_scores[pid] = max(parent_scores[pid], effective_score)
             children_by_parent[pid].append(child)
-            parent_scores[pid] = max(parent_scores[pid], child.rrf_score)
 
         resolved: list[RetrievedParent] = []
         for parent in self.parent_store.get_many(parent_order[:top_k_parents]):
@@ -187,3 +228,78 @@ class HybridParentRetriever:
                 )
             )
         return resolved
+
+    def retrieve(
+        self,
+        query: str,
+        doc_types: list[str] | None = None,
+        top_k_children: int = 10,
+        top_k_parents: int = 4,
+        rrf_k: int = 60,
+        use_reranker: bool = False,
+    ) -> list[RetrievedParent]:
+        """Run Dense + BM25 search, merge via RRF, optionally rerank, and resolve Parents."""
+        pool_k = max(top_k_children, 16) if use_reranker else top_k_children
+        ranked_children = self._search_children_rrf(
+            query=query, doc_types=doc_types, k=pool_k, rrf_k=rrf_k
+        )
+        return self._resolve_parents(
+            ranked_children,
+            top_k_parents=top_k_parents,
+            use_reranker=use_reranker,
+            rerank_query=query,
+        )
+
+    def retrieve_rag_fusion(
+        self,
+        queries: list[str],
+        doc_types: list[str] | None = None,
+        top_k_children: int = 16,
+        top_k_parents: int = 4,
+        rrf_k: int = 60,
+        use_reranker: bool = False,
+    ) -> list[RetrievedParent]:
+        """RAG-Fusion: run hybrid search across multiple query variants and fuse via RRF."""
+        clean_queries = [q.strip() for q in queries if q.strip()]
+        if not clean_queries:
+            return []
+        if len(clean_queries) == 1:
+            return self.retrieve(
+                query=clean_queries[0],
+                doc_types=doc_types,
+                top_k_children=top_k_children,
+                top_k_parents=top_k_parents,
+                rrf_k=rrf_k,
+                use_reranker=use_reranker,
+            )
+
+        fused: dict[str, ChildHit] = {}
+        for q in clean_queries:
+            per_query_hits = self._search_children_rrf(
+                query=q, doc_types=doc_types, k=top_k_children, rrf_k=rrf_k
+            )
+            for rank, hit in enumerate(per_query_hits, start=1):
+                score_add = 1.0 / (rrf_k + rank)
+                if hit.chunk_id not in fused:
+                    fused[hit.chunk_id] = ChildHit(
+                        chunk_id=hit.chunk_id,
+                        parent_id=hit.parent_id,
+                        doc_type=hit.doc_type,
+                        source=hit.source,
+                        section=hit.section,
+                        text=hit.text,
+                        rrf_score=0.0,
+                        dense_rank=hit.dense_rank,
+                        bm25_rank=hit.bm25_rank,
+                    )
+                fused[hit.chunk_id].rrf_score += score_add
+
+        ranked_children = sorted(
+            fused.values(), key=lambda c: c.rrf_score, reverse=True
+        )[:top_k_children]
+        return self._resolve_parents(
+            ranked_children,
+            top_k_parents=top_k_parents,
+            use_reranker=use_reranker,
+            rerank_query=clean_queries[0],
+        )

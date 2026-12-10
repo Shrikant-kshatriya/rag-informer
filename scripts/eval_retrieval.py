@@ -21,6 +21,7 @@ def evaluate_mode(
     items: list[dict],
     use_oracle_filter: bool,
     top_k_parents: int,
+    use_reranker: bool = False,
 ) -> tuple[float, list[dict]]:
     """Return (recall_at_k, per_question_results) across in-scope eval questions."""
     hits = 0
@@ -32,6 +33,7 @@ def evaluate_mode(
             query=item["question"],
             doc_types=doc_types,
             top_k_parents=top_k_parents,
+            use_reranker=use_reranker,
         )
         retrieved_pids = [r.parent.parent_id for r in retrieved]
         expected_pids = set(item["expected_parent_ids"])
@@ -61,6 +63,11 @@ def main() -> None:
         default=str(PROJECT_ROOT / "evals" / "golden_eval_set.json"),
     )
     parser.add_argument("--top-parents", type=int, default=4)
+    parser.add_argument(
+        "--rerank",
+        action="store_true",
+        help="Enable Cross-Encoder reranking before resolving parents.",
+    )
     args = parser.parse_args()
 
     dataset = json.loads(Path(args.eval_file).read_text(encoding="utf-8"))
@@ -69,15 +76,24 @@ def main() -> None:
     retriever = HybridParentRetriever(get_settings())
 
     oracle_recall, oracle_rows = evaluate_mode(
-        retriever, in_scope, use_oracle_filter=True, top_k_parents=args.top_parents
+        retriever,
+        in_scope,
+        use_oracle_filter=True,
+        top_k_parents=args.top_parents,
+        use_reranker=args.rerank,
     )
     unfiltered_recall, unfiltered_rows = evaluate_mode(
-        retriever, in_scope, use_oracle_filter=False, top_k_parents=args.top_parents
+        retriever,
+        in_scope,
+        use_oracle_filter=False,
+        top_k_parents=args.top_parents,
+        use_reranker=args.rerank,
     )
 
     print(
         f"Evaluated {len(in_scope)} in-scope questions "
-        f"(+ {len(dataset) - len(in_scope)} out-of-scope) @ top_k_parents={args.top_parents}"
+        f"(+ {len(dataset) - len(in_scope)} out-of-scope) @ top_k_parents={args.top_parents} "
+        f"(rerank={args.rerank})"
     )
     print(f"  Oracle doc_type filter Recall@{args.top_parents} : {oracle_recall:.1%}")
     print(f"  Unfiltered             Recall@{args.top_parents} : {unfiltered_recall:.1%}")

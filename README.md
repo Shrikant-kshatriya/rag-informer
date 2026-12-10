@@ -218,5 +218,42 @@ streamlit run src/rag_informer/ui/app.py
 
 ### API Endpoints
 - `GET /health` — active LLM/embedding config plus SQLite and ChromaDB counts.
-- `POST /query` — `{ "question": "...", "doc_types": null, "think": false }` → returns answer, detected intent, LangGraph trace, and full Parent/Child citation chunks.
+- `POST /query` — `{ "question": "...", "doc_types": null, "think": false, "use_reranker": false, "use_rag_fusion": false }` → returns answer, detected intent, LangGraph trace, and full Parent/Child citation chunks.
 - `POST /ingest` — re-chunks `docs/` and rebuilds SQLite + ChromaDB, then refreshes the cached retriever.
+
+---
+
+## Phase 5: Cross-Encoder Reranker & RAG-Fusion
+
+Both features can be toggled per request in Streamlit, FastAPI, `ask.py`, or the eval scripts:
+
+1. **Cross-Encoder Reranker (`BAAI/bge-reranker-base` via `sentence-transformers`):**
+   Retrieves a wider child pool (`top_k_children=16`) from ChromaDB + BM25 + RRF, scores `(query, child.text)` pairs jointly, and resolves the top reranked parents.
+2. **RAG-Fusion (Multi-Query RRF):**
+   Uses the LLM (`QueryVariants`) to generate 3 complementary phrasings (e.g., expanding acronyms like `NCII` to statutory language), runs Hybrid Search for each variant, fuses child rankings with RRF, and optionally reranks before parent lookup.
+
+```bash
+# CLI with both Phase 5 upgrades enabled
+python scripts/ask.py "Compare the NCII takedown timeline in the Oct 2025 SOP vs Feb 2026 IT Rules." --rag-fusion --rerank --think
+
+# Compare Phase 2 vs Phase 5 retrieval recall@2
+python scripts/eval_retrieval.py --top-parents 2 --rerank
+
+# Compare Phase 3 vs Phase 5 end-to-end eval
+python scripts/eval_agent.py --rag-fusion --rerank --think
+```
+
+#### Phase 5 Results (`evals/golden_eval_set.json`)
+
+**Retrieval Recall@2 with Cross-Encoder Reranking (`BAAI/bge-reranker-base`, 24 in-scope questions):**
+- Oracle `doc_type` filter **Recall@2: `95.8%`** (resolved `q22`, missed `q09` due to short Vision/Mission sections)
+- Unfiltered **Recall@2: `91.7%`**
+
+**Full Agent (`Ollama qwen3:8b`, `--rag-fusion --rerank --think`, judge `reasoning=False`, 25 questions, `487.3s`):**
+
+| Metric | Score | Notes |
+| :--- | :--- | :--- |
+| Router Accuracy | **92.0%** (23/25) | `q15` & `q19` routed to `multi` instead of `procedure` (both answered accurately) |
+| Retrieval Recall | **96.0%** (24/25) | `q09` missed under Cross-Encoder reranking on short Vision/Mission headers (still refused faithfully) |
+| LLM-as-Judge Faithfulness | **96.0%** (24/25) | Only `q22` flagged on a phrasing nuance |
+| LLM-as-Judge Accuracy | **96.0%** (24/25) | Only `q09` missed due to retrieval |

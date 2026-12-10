@@ -26,6 +26,8 @@ class Settings:
     embedding_provider: str
     embedding_model: str
     embedding_device: str
+    reranker_model: str
+    reranker_device: str
     docs_dir: Path
     chroma_dir: Path
     sqlite_db_path: Path
@@ -52,6 +54,8 @@ def get_settings() -> Settings:
         embedding_provider=os.getenv("EMBEDDING_PROVIDER", "huggingface").strip().lower(),
         embedding_model=os.getenv("EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5").strip(),
         embedding_device=os.getenv("EMBEDDING_DEVICE", "cuda").strip(),
+        reranker_model=os.getenv("RERANKER_MODEL", "BAAI/bge-reranker-base").strip(),
+        reranker_device=os.getenv("RERANKER_DEVICE", os.getenv("EMBEDDING_DEVICE", "cpu")).strip(),
         docs_dir=_resolve_path(os.getenv("DOCS_DIR", ""), "docs"),
         chroma_dir=_resolve_path(os.getenv("CHROMA_DIR", ""), "data/chroma_db"),
         sqlite_db_path=_resolve_path(

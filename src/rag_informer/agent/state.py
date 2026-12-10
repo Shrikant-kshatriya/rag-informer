@@ -47,11 +47,23 @@ class RelevanceGrade(BaseModel):
     )
 
 
+class QueryVariants(BaseModel):
+    """Alternative search queries generated when RAG-Fusion is enabled."""
+
+    queries: list[str] = Field(
+        default_factory=list,
+        description="2 to 3 complementary search queries capturing synonyms or statutory terms.",
+    )
+
+
 class AgentState(TypedDict, total=False):
     """Shared state passed across LangGraph nodes."""
 
     query: str
     search_query: str
+    fusion_queries: list[str]
+    use_rag_fusion: bool
+    use_reranker: bool
     intent: IntentType
     doc_types: list[str]
     route_reason: str

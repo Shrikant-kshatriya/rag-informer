@@ -59,7 +59,13 @@ def render_assistant_metadata(msg: dict[str, Any]) -> None:
             children = chunk.get("matched_children", [])
             if children:
                 child_summary = ", ".join(
-                    f"`{c['chunk_id']}` (dense={c.get('dense_rank')}, bm25={c.get('bm25_rank')}, rrf={c['rrf_score']})"
+                    f"`{c['chunk_id']}` (dense={c.get('dense_rank')}, bm25={c.get('bm25_rank')}, rrf={c['rrf_score']}"
+                    + (
+                        f", rerank={c['rerank_score']}"
+                        if c.get("rerank_score") is not None
+                        else ""
+                    )
+                    + ")"
                     for c in children
                 )
                 st.markdown(f"Matched children: {child_summary}")
@@ -121,6 +127,16 @@ def main() -> None:
             value=False,
             help="Enables Qwen3 thinking mode on the final answer generator (slower, stronger on multi-clause comparisons).",
         )
+        use_reranker = st.checkbox(
+            "Cross-Encoder Reranker",
+            value=False,
+            help="Re-scores top hybrid child candidates with BAAI/bge-reranker-base.",
+        )
+        use_rag_fusion = st.checkbox(
+            "RAG-Fusion (Multi-Query)",
+            value=False,
+            help="Expands query into multiple phrasings and merges hits via RRF.",
+        )
 
         st.divider()
         st.subheader("Sample Questions")
@@ -167,7 +183,12 @@ def main() -> None:
     with st.chat_message("assistant"):
         with st.spinner("Routing, retrieving parents, and generating answer..."):
             try:
-                payload: dict[str, Any] = {"question": prompt, "think": think_mode}
+                payload: dict[str, Any] = {
+                    "question": prompt,
+                    "think": think_mode,
+                    "use_reranker": use_reranker,
+                    "use_rag_fusion": use_rag_fusion,
+                }
                 if manual_types:
                     payload["doc_types"] = manual_types
                 resp = requests.post(

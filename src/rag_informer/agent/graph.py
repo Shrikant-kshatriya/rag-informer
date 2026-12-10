@@ -10,9 +10,15 @@ from langgraph.graph import END, START, StateGraph
 from rag_informer.agent.prompts import (
     GENERATOR_SYSTEM_PROMPT,
     GRADER_SYSTEM_PROMPT,
+    QUERY_EXPANSION_PROMPT,
     ROUTER_SYSTEM_PROMPT,
 )
-from rag_informer.agent.state import AgentState, RelevanceGrade, RouteDecision
+from rag_informer.agent.state import (
+    AgentState,
+    QueryVariants,
+    RelevanceGrade,
+    RouteDecision,
+)
 from rag_informer.config import Settings, get_settings
 from rag_informer.llm_factory import build_chat_llm
 from rag_informer.retrieval.hybrid_retriever import HybridParentRetriever, RetrievedParent
@@ -50,6 +56,11 @@ def _serialize_used_chunks(retrieved: list[RetrievedParent]) -> list[dict[str, A
                         "dense_rank": c.dense_rank,
                         "bm25_rank": c.bm25_rank,
                         "rrf_score": round(c.rrf_score, 4),
+                        "rerank_score": (
+                            round(c.rerank_score, 4)
+                            if c.rerank_score is not None
+                            else None
+                        ),
                     }
                     for c in hit.matched_children
                 ],
@@ -60,24 +71,33 @@ def _serialize_used_chunks(retrieved: list[RetrievedParent]) -> list[dict[str, A
 
 def _retrieve_balanced(
     retriever: HybridParentRetriever,
-    query: str,
+    queries: list[str],
     doc_types: list[str] | None,
     top_k_parents: int,
+    use_reranker: bool = False,
 ) -> list[RetrievedParent]:
-    """Retrieve per doc_type and interleave when multiple doc types are queried."""
-    if not doc_types or len(doc_types) == 1:
+    """Retrieve per doc_type (standard or RAG-Fusion) and interleave when multi-type."""
+    def _run_bucket(bucket_types: list[str] | None, k_parents: int) -> list[RetrievedParent]:
+        if len(queries) > 1:
+            return retriever.retrieve_rag_fusion(
+                queries=queries,
+                doc_types=bucket_types,
+                top_k_parents=k_parents,
+                use_reranker=use_reranker,
+            )
         return retriever.retrieve(
-            query=query,
-            doc_types=doc_types,
-            top_k_parents=top_k_parents,
+            query=queries[0],
+            doc_types=bucket_types,
+            top_k_parents=k_parents,
+            use_reranker=use_reranker,
         )
+
+    if not doc_types or len(doc_types) == 1:
+        return _run_bucket(doc_types, top_k_parents)
 
     per_type_k = 4 if len(doc_types) == 2 else 3
     max_total = max(top_k_parents, per_type_k * len(doc_types))
-    buckets = [
-        retriever.retrieve(query=query, doc_types=[dt], top_k_parents=per_type_k)
-        for dt in doc_types
-    ]
+    buckets = [_run_bucket([dt], per_type_k) for dt in doc_types]
 
     merged: list[RetrievedParent] = []
     seen_ids: set[str] = set()
@@ -124,6 +144,7 @@ def build_rag_graph(
 
     router_llm = active_llm.with_structured_output(RouteDecision)
     grader_llm = active_llm.with_structured_output(RelevanceGrade)
+    expander_llm = active_llm.with_structured_output(QueryVariants)
 
     def intent_router(state: AgentState) -> dict[str, Any]:
         query = state["query"]
@@ -163,15 +184,39 @@ def build_rag_graph(
     def retrieve(state: AgentState) -> dict[str, Any]:
         search_query = state.get("search_query") or state["query"]
         doc_types = state.get("doc_types") or None
+        use_fusion = bool(state.get("use_rag_fusion", False))
+        use_rerank = bool(state.get("use_reranker", False))
+        trace = list(state.get("trace", []))
+
+        queries = [search_query]
+        if use_fusion:
+            expanded: QueryVariants = expander_llm.invoke(
+                [
+                    SystemMessage(content=QUERY_EXPANSION_PROMPT),
+                    HumanMessage(content=search_query),
+                ]
+            )
+            for variant in expanded.queries[:3]:
+                clean_v = variant.strip()
+                if clean_v and clean_v not in queries:
+                    queries.append(clean_v)
+
         hits = _retrieve_balanced(
             active_retriever,
-            query=search_query,
+            queries=queries,
             doc_types=doc_types,
             top_k_parents=top_k_parents,
+            use_reranker=use_rerank,
         )
-        trace = list(state.get("trace", []))
-        trace.append(f"retrieve -> {len(hits)} parents (filter={doc_types or 'all'})")
+        mode_tags = []
+        if len(queries) > 1:
+            mode_tags.append(f"rag_fusion={len(queries)}q")
+        if use_rerank:
+            mode_tags.append("rerank=on")
+        suffix = f", {', '.join(mode_tags)}" if mode_tags else ""
+        trace.append(f"retrieve -> {len(hits)} parents (filter={doc_types or 'all'}{suffix})")
         return {
+            "fusion_queries": queries,
             "retrieved_parents": hits,
             "used_chunks": _serialize_used_chunks(hits),
             "trace": trace,
@@ -223,11 +268,13 @@ def build_rag_graph(
     def fallback_unfiltered_retrieve(state: AgentState) -> dict[str, Any]:
         """Broaden search across all doc types with rewritten query on first miss."""
         search_query = state.get("search_query") or state["query"]
+        use_rerank = bool(state.get("use_reranker", False))
         hits = _retrieve_balanced(
             active_retriever,
-            query=search_query,
+            queries=[search_query],
             doc_types=list(ALL_DOC_TYPES),
             top_k_parents=max(top_k_parents, 6),
+            use_reranker=use_rerank,
         )
         trace = list(state.get("trace", []))
         trace.append(

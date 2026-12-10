@@ -34,10 +34,24 @@ def main() -> None:
         action="store_true",
         help="Enable reasoning mode on the final answer generator (slower, higher legal accuracy).",
     )
+    parser.add_argument(
+        "--rerank",
+        action="store_true",
+        help="Re-score retrieved child chunks with the Hugging Face Cross-Encoder.",
+    )
+    parser.add_argument(
+        "--rag-fusion",
+        action="store_true",
+        help="Expand the query into multiple variants and merge rankings via RRF.",
+    )
     args = parser.parse_args()
 
     graph = build_rag_graph(think=args.think)
-    initial_state = {"query": args.question}
+    initial_state = {
+        "query": args.question,
+        "use_reranker": args.rerank,
+        "use_rag_fusion": args.rag_fusion,
+    }
     if args.doc_types:
         initial_state["doc_types"] = args.doc_types
 

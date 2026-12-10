@@ -22,6 +22,14 @@ class QueryRequest(BaseModel):
         default=False,
         description="Enable generator reasoning mode (slower, higher accuracy on complex legal queries).",
     )
+    use_reranker: bool = Field(
+        default=False,
+        description="Re-score retrieved child chunks with a Hugging Face Cross-Encoder.",
+    )
+    use_rag_fusion: bool = Field(
+        default=False,
+        description="Expand the query into multiple variants and fuse results with RRF.",
+    )
 
 
 class MatchedChildResponse(BaseModel):
@@ -31,6 +39,7 @@ class MatchedChildResponse(BaseModel):
     dense_rank: int | None = None
     bm25_rank: int | None = None
     rrf_score: float
+    rerank_score: float | None = None
 
 
 class UsedChunkResponse(BaseModel):

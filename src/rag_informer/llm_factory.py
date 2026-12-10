@@ -66,3 +66,11 @@ def build_embeddings(settings: Settings | None = None) -> Any:
     raise ValueError(
         f"Unsupported EMBEDDING_PROVIDER={cfg.embedding_provider!r}. Expected 'huggingface' or 'ollama'."
     )
+
+
+def build_reranker(settings: Settings | None = None) -> Any:
+    """Create a local Hugging Face Cross-Encoder reranker via sentence-transformers."""
+    from sentence_transformers import CrossEncoder
+
+    cfg = settings or get_settings()
+    return CrossEncoder(cfg.reranker_model, device=cfg.reranker_device)

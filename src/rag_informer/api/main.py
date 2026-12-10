@@ -100,7 +100,11 @@ def create_app(
         if not question:
             raise HTTPException(status_code=400, detail="Question cannot be empty.")
 
-        initial_state: dict[str, Any] = {"query": question}
+        initial_state: dict[str, Any] = {
+            "query": question,
+            "use_reranker": payload.use_reranker,
+            "use_rag_fusion": payload.use_rag_fusion,
+        }
         if payload.doc_types:
             initial_state["doc_types"] = list(payload.doc_types)
 
